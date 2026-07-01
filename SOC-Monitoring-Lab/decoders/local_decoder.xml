@@ -1,0 +1,21 @@
+<!-- Custom decoders for Enterprise Security Operations Center -->
+
+<decoder name="custom-scanner">
+  <prematch>^\S+ SCANNER_ALERT:</prematch>
+</decoder>
+
+<decoder name="custom-scanner-fields">
+  <parent>custom-scanner</parent>
+  <regex>^(\S+) SCANNER_ALERT: (\S+) from (\d+.\d+.\d+.\d+) targeting port (\d+)</regex>
+  <order>reporter, scan_type, srcip, dstport</order>
+</decoder>
+
+<decoder name="web-attack-decoder">
+  <prematch>^WEB_IDS_ALERT:</prematch>
+</decoder>
+
+<decoder name="web-attack-fields">
+  <parent>web-attack-decoder</parent>
+  <regex>^WEB_IDS_ALERT: type="(\S+)" src="(\d+.\d+.\d+.\d+)" dest="(\d+.\d+.\d+.\d+)" payload="(.+)"</regex>
+  <order>attack_type, srcip, dstip, attack_payload</order>
+</decoder>

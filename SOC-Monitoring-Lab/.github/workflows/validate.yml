@@ -1,0 +1,42 @@
+name: Lint and Validate SOC Infrastructure Rules
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Python 3.10
+      uses: actions/setup-python@v4
+      with:
+        python-state: '3.10'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install flake8 pytest
+
+    - name: Run ShellCheck on Shell Scripts
+      run: |
+        sudo apt-get install -y shellcheck
+        shellcheck scripts/install/core_installer.sh
+        shellcheck agents/linux/linux_installer.sh
+        shellcheck attacks/simulate_attacks.sh
+        shellcheck attacks/clean_attacks.sh
+
+    - name: Validate Python scripts syntax
+      run: |
+        flake8 python/log_parser.py python/threat_hunter.py --count --select=E9,F63,F7,F82 --show-source --statistics
+
+    - name: Validate XML Detection Rules Integrity
+      run: |
+        # Verifies custom rules are valid XML configurations
+        python -c "import xml.etree.ElementTree as ET; ET.parse('rules/local_rules.xml')"
+        python -c "import xml.etree.ElementTree as ET; ET.parse('decoders/local_decoder.xml')"
+        echo "Rules and decoders validated successfully!"

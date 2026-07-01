@@ -1,0 +1,68 @@
+<!-- High-Fidelity Sysmon Configuration for Enterprise Security Operations -->
+<!-- Schema Version: 4.81 -->
+<Sysmon schemaversion="4.81">
+  <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
+  <EventFiltering>
+
+    <!-- Event ID 1: Process Creation (Monitors cmd, powershell, whoami, etc.) -->
+    <RuleGroup groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <Image condition="contains">cmd.exe</Image>
+        <Image condition="contains">powershell.exe</Image>
+        <Image condition="contains">pwsh.exe</Image>
+        <Image condition="contains">wscript.exe</Image>
+        <Image condition="contains">cscript.exe</Image>
+        <Image condition="contains">schtasks.exe</Image>
+        <Image condition="contains">reg.exe</Image>
+        <Image condition="contains">whoami.exe</Image>
+        <Image condition="contains">nltest.exe</Image>
+        <Image condition="contains">net.exe</Image>
+        <Image condition="contains">net1.exe</Image>
+        <Image condition="contains">sc.exe</Image>
+        <Image condition="contains">vssadmin.exe</Image>
+        <Image condition="contains">certutil.exe</Image>
+        <Image condition="contains">bitsadmin.exe</Image>
+        <CommandLine condition="contains">encodedcommand</CommandLine>
+        <CommandLine condition="contains">bypass</CommandLine>
+        <CommandLine condition="contains">downloadstring</CommandLine>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- Event ID 3: Network Connection (Monitors suspicious process sockets) -->
+    <RuleGroup groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <Image condition="contains">powershell.exe</Image>
+        <Image condition="contains">cmd.exe</Image>
+        <Image condition="contains">wscript.exe</Image>
+        <Image condition="contains">rundll32.exe</Image>
+        <Image condition="contains">regsvr32.exe</Image>
+        <Image condition="contains">mshta.exe</Image>
+        <DestinationPort condition="is">22</DestinationPort>
+        <DestinationPort condition="is">4444</DestinationPort>
+        <DestinationPort condition="is">8080</DestinationPort>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- Event ID 11: File Create (Monitors file drops in public folders) -->
+    <RuleGroup groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="contains">C:\Users\Public\</TargetFilename>
+        <TargetFilename condition="contains">C:\Windows\Temp\</TargetFilename>
+        <TargetFilename condition="end with">.exe</TargetFilename>
+        <TargetFilename condition="end with">.ps1</TargetFilename>
+        <TargetFilename condition="end with">.vbs</TargetFilename>
+        <TargetFilename condition="end with">.bat</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <!-- Event ID 12, 13, 14: Registry Event (Monitors startup keys) -->
+    <RuleGroup groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\Software\Microsoft\Windows\CurrentVersion\Run</TargetObject>
+        <TargetObject condition="contains">\Software\Microsoft\Windows\CurrentVersion\RunOnce</TargetObject>
+        <TargetObject condition="contains">\System\CurrentControlSet\Services</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+
+  </EventFiltering>
+</Sysmon>

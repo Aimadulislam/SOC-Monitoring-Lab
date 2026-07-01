@@ -1,0 +1,48 @@
+# ==============================================================================
+# Suricata Intrusion Detection System Configuration (IDS/IPS Engine)
+# ==============================================================================
+
+vars:
+  address-groups:
+    HOME_NET: "[192.168.10.0/24]"
+    EXTERNAL_NET: "!$HOME_NET"
+
+  port-groups:
+    HTTP_PORTS: "80"
+    SHELL_PORTS: "[4444,8080,9001]"
+
+default-log-dir: /var/log/suricata/
+
+# Configure outputs logs format
+outputs:
+  - fast:
+      enabled: yes
+      filename: fast.log
+      append: yes
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      types:
+        - alert:
+            payload: yes             # export alert payloads in logs
+            payload-buffer-size: 4kb
+            payload-printable: yes
+            packet: yes
+            http: yes
+        - http:
+            extended: yes
+        - dns:
+            query-only: yes
+        - tls:
+            extended: yes
+
+# Ingestion rule engine directory configs
+default-rule-path: /var/lib/suricata/rules
+rule-files:
+  - suricata.rules
+
+# Security / Engine thread allocations
+threading:
+  set-cpu-affinity: no
+  detect-thread-ratio: 1.0

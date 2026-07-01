@@ -1,0 +1,194 @@
+<!-- Custom Enterprise Security Operations Center Rules -->
+<!-- Group ID range reserved: 100000 - 100999 -->
+
+<group name="local,enterprise,sysmon,attack,">
+
+  <!-- ========================================== -->
+  <!-- 1. SSH / Authentications Rules (Linux)     -->
+  <!-- ========================================== -->
+  <rule id="100001" level="5">
+    <if_sid>5710</if_sid>
+    <match>sshd</match>
+    <description>Enterprise: Failed password for SSH login.</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <group>authentication_failed,syslog,</group>
+  </rule>
+
+  <rule id="100002" level="10" frequency="5" timeframe="120">
+    <if_matched_sid>100001</if_matched_sid>
+    <same_source_ip />
+    <description>Enterprise: High frequency SSH brute-force attack detected.</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <group>authentication_failures,brute_force,pci_dss_10.2.4,pci_dss_10.2.5,gpg13_7.1,gdpr_IV_35.7.d,</group>
+  </rule>
+
+  <rule id="100003" level="5">
+    <if_sid>5715</if_sid>
+    <match>sshd</match>
+    <description>Enterprise: Successful SSH login from public or custom IP address.</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+    <group>authentication_success,syslog,</group>
+  </rule>
+
+  <!-- ========================================== -->
+  <!-- 2. Windows Brute Force & Domain Abuse      -->
+  <!-- ========================================== -->
+  <rule id="100010" level="5">
+    <if_sid>60122</if_sid> <!-- Security log: User Logon Failed -->
+    <field name="win.system.eventID">^4625$</field>
+    <description>Enterprise: Windows account logon failure recorded.</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>win_authentication_failed,pci_dss_10.2.4,</group>
+  </rule>
+
+  <rule id="100011" level="10" frequency="8" timeframe="60">
+    <if_matched_sid>100010</if_matched_sid>
+    <same_field>win.eventdata.targetUserName</same_field>
+    <description>Enterprise: Windows Account Brute Force detected.</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <group>win_brute_force,pci_dss_10.2.4,pci_dss_10.2.5,gdpr_IV_35.7.d,</group>
+  </rule>
+
+  <!-- ========================================== -->
+  <!-- 3. Windows PowerShell & Command Abuse     -->
+  <!-- ========================================== -->
+  <rule id="100100" level="7">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image">powershell.exe|pwsh.exe</field>
+    <description>Enterprise: PowerShell executed by local user context.</description>
+    <mitre>
+      <id>T1059.001</id>
+    </mitre>
+    <group>powershell,process_creation,</group>
+  </rule>
+
+  <rule id="100101" level="12">
+    <if_matched_sid>100100</if_matched_sid>
+    <field name="win.eventdata.commandLine">-e\s|-enc\s|-encodedcommand\s</field>
+    <description>Enterprise: Highly suspicious encoded PowerShell command line detected.</description>
+    <mitre>
+      <id>T1027.002</id>
+    </mitre>
+    <group>powershell_abuse,obfuscation,process_creation,</group>
+  </rule>
+
+  <rule id="100102" level="11">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine">DownloadString|DownloadFile|Invoke-WebRequest|iwr\s|wget\s|curl\s</field>
+    <description>Enterprise: PowerShell download activity detected in process creation args.</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+    <group>powershell_abuse,ingress_tool_transfer,process_creation,</group>
+  </rule>
+
+  <!-- ========================================== -->
+  <!-- 4. Exploits, Reverse Shells, Web Attacks   -->
+  <!-- ========================================== -->
+  <rule id="100200" level="13">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine">nc\s|netcat\s|bash\s-i|sh\s-i|/bin/sh|/bin/bash|python.*-c.*socket|perl.*-e.*socket</field>
+    <description>Enterprise: Active Interactive Reverse Shell command invocation detected!</description>
+    <mitre>
+      <id>T1059.004</id>
+      <id>T1090</id>
+    </mitre>
+    <group>reverse_shell,command_execution,process_creation,critical,</group>
+  </rule>
+
+  <rule id="100250" level="12">
+    <if_sid>31100</if_sid> <!-- Web server rules -->
+    <field name="url">UNION\s+SELECT|SELECT.*FROM|INSERT\s+INTO|UPDATE.*SET|OR\s+1=1</field>
+    <description>Enterprise: Advanced SQL Injection Attempt Detected via Web Server access log.</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>web_attack,sqli,owasp_top_10,pci_dss_6.5.1,</group>
+  </rule>
+
+  <!-- ========================================== -->
+  <!-- 5. Ransomware & File Integrity Anomalies   -->
+  <!-- ========================================== -->
+  <rule id="100300" level="12" frequency="10" timeframe="20">
+    <if_group>syscheck</if_group>
+    <field name="event">modified|added</field>
+    <field name="path">\.locked$|\.encrypt$|\.crypto$|\.wannacry$|\.ransom$</field>
+    <description>Enterprise: Massive rapid file encryption/ransomware pattern detected (FIM)!</description>
+    <mitre>
+      <id>T1486</id>
+    </mitre>
+    <group>ransomware_behavior,fim,syscheck,critical,</group>
+  </rule>
+
+  <rule id="100310" level="9">
+    <if_group>syscheck</if_group>
+    <field name="event">added</field>
+    <field name="path">/bin/|/usr/bin/|/sbin/|System32\\|SysWOW64\\</field>
+    <description>Enterprise: Non-standard executable file dropped in sensitive system directory (FIM).</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+    <group>fim,syscheck,executable_dropped,</group>
+  </rule>
+
+  <!-- ========================================== -->
+  <!-- 6. Persistence & Windows System Changes     -->
+  <!-- ========================================== -->
+  <rule id="100400" level="10">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image">schtasks.exe|at.exe</field>
+    <field name="win.eventdata.commandLine">/create|/Create</field>
+    <description>Enterprise: Persistent scheduled task registration executed.</description>
+    <mitre>
+      <id>T1053.005</id>
+    </mitre>
+    <group>persistence,scheduled_tasks,</group>
+  </rule>
+
+  <rule id="100410" level="9">
+    <if_group>sysmon_event12</if_group> <!-- Sysmon Event 12: Registry Create / Delete -->
+    <field name="win.eventdata.targetObject">\\Software\\Microsoft\\Windows\\CurrentVersion\\Run|\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce</field>
+    <description>Enterprise: Windows startup registry run key modified.</description>
+    <mitre>
+      <id>T1547.001</id>
+    </mitre>
+    <group>persistence,registry_changes,malware_persistence,</group>
+  </rule>
+
+  <!-- ========================================== -->
+  <!-- 7. USB Insertion Detection                 -->
+  <!-- ========================================== -->
+  <rule id="100500" level="7">
+    <if_sid>60100</if_sid>
+    <match>USBSTOR|USB\sMass\sStorage</match>
+    <description>Enterprise: Unauthorized USB Storage Device connected to the endpoint.</description>
+    <mitre>
+      <id>T1200</id>
+    </mitre>
+    <group>usb_insertion,compliance_pci,data_leakage,</group>
+  </rule>
+
+  <!-- ========================================== -->
+  <!-- 8. Malware & YARA/VirusTotal Alerts        -->
+  <!-- ========================================== -->
+  <rule id="100800" level="14">
+    <if_group>syscheck</if_group>
+    <field name="virustotal.malicious">^([1-9]|[1-9][0-9])$</field>
+    <description>Enterprise: VirusTotal Threat Detection - Active malware hash identified on host!</description>
+    <mitre>
+      <id>T1204.002</id>
+    </mitre>
+    <group>virustotal,malware,threat_intel,critical,</group>
+  </rule>
+
+</group>

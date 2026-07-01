@@ -1,0 +1,39 @@
+{
+  "title": "SOC Summary Dashboard",
+  "rows": [
+    {
+      "title": "Threat Ingestion Overview",
+      "panels": [
+        {
+          "type": "singlestat",
+          "title": "Critical Security Alerts",
+          "query": "rule.level:>=12",
+          "span": 4
+        },
+        {
+          "type": "graph",
+          "title": "Alert Volume over Time",
+          "query": "*",
+          "span": 8
+        }
+      ]
+    },
+    {
+      "title": "Detection Engineering Performance",
+      "panels": [
+        {
+          "type": "pie",
+          "title": "MITRE ATT&CK Tactic Distribution",
+          "query": "rule.mitre.id:*",
+          "span": 6
+        },
+        {
+          "type": "table",
+          "title": "Top Targeted Endpoints",
+          "query": "agent.name:*",
+          "span": 6
+        }
+      ]
+    }
+  ]
+}

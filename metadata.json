@@ -1,0 +1,6 @@
+{
+  "name": "SOC Monitoring Lab (Wazuh)",
+  "description": "Enterprise-grade SOC monitoring lab simulator and deployment manager. Explores, simulates, and configures Wazuh agents, custom rule decoders, active response, threat simulations, and includes an AI SOC Analyst.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

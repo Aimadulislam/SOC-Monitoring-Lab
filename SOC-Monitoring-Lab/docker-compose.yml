@@ -1,0 +1,103 @@
+version: '3.8'
+
+services:
+  wazuh-indexer:
+    image: wazuh/wazuh-indexer:4.8.0
+    container_name: wazuh-indexer
+    environment:
+      - OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g
+      - "DISABLE_INSTALL_DEMO_CONFIG=true"
+      - "DISABLE_SECURITY_PLUGIN=false"
+      - "CLUSTER_NAME=wazuh"
+      - "NODE_NAME=wazuh-indexer"
+      - "INITIAL_MASTER_NODES=wazuh-indexer"
+      - "DISCOVERY_SEED_HOSTS=wazuh-indexer"
+      - "INDEXER_PASSWORD=${WAZUH_INDEXER_PASSWORD:-SecretIndexerSecurePassword123!}"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - wazuh-indexer-data:/var/lib/wazuh-indexer
+    ports:
+      - "9200:9200"
+    networks:
+      - soc-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -k -u admin:${WAZUH_INDEXER_PASSWORD:-SecretIndexerSecurePassword123!} https://localhost:9200/_cluster/health | grep -q 'green\\|yellow'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  wazuh-manager:
+    image: wazuh/wazuh-manager:4.8.0
+    container_name: wazuh-manager
+    depends_on:
+      wazuh-indexer:
+        condition: service_healthy
+    environment:
+      - INDEXER_URL=https://wazuh-indexer:9200
+      - INDEXER_USER=admin
+      - INDEXER_PASSWORD=${WAZUH_INDEXER_PASSWORD:-SecretIndexerSecurePassword123!}
+      - FILEBEAT_SSL_VERIFY_MODE=none
+    ports:
+      - "1514:1514/udp"   # Agent connection
+      - "1515:1515"       # Agent enrollment
+      - "514:514/udp"     # Syslog receiver
+      - "55000:55000"     # RESTful API
+    volumes:
+      - wazuh-manager-data:/var/ossec/data
+      - wazuh-manager-etc:/var/ossec/etc
+      - wazuh-manager-logs:/var/ossec/logs
+    networks:
+      - soc-network
+    healthcheck:
+      test: ["CMD-SHELL", "/var/ossec/bin/wazuh-control status | grep -q 'running'"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+
+  wazuh-dashboard:
+    image: wazuh/wazuh-dashboard:4.8.0
+    container_name: wazuh-dashboard
+    depends_on:
+      wazuh-manager:
+        condition: service_healthy
+    environment:
+      - INDEXER_URL=https://wazuh-indexer:9200
+      - INDEXER_USER=admin
+      - INDEXER_PASSWORD=${WAZUH_INDEXER_PASSWORD:-SecretIndexerSecurePassword123!}
+      - WAZUH_API_URL=https://wazuh-manager:55000
+      - WAZUH_API_USER=admin
+      - WAZUH_API_PASSWORD=${WAZUH_ADMIN_PASSWORD:-SecretWazuhSecurePassword123!}
+    ports:
+      - "3443:443"        # Dashboard port (mapped to 3443 to avoid port 3000 collision)
+    volumes:
+      - wazuh-dashboard-data:/usr/share/wazuh-dashboard/data
+    networks:
+      - soc-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "-k", "https://localhost:5601"]
+      interval: 20s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  wazuh-indexer-data:
+    driver: local
+  wazuh-manager-data:
+    driver: local
+  wazuh-manager-etc:
+    driver: local
+  wazuh-manager-logs:
+    driver: local
+  wazuh-dashboard-data:
+    driver: local
+
+networks:
+  soc-network:
+    name: soc-network
+    driver: bridge
